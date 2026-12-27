@@ -1,0 +1,266 @@
+syntax = "proto3";
+package obs.payment.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_package = "ua.obs.payroll.infrastructure.paymentwire";
+option java_multiple_files = true;
+option java_outer_classname = "PaymentProtocol";
+
+// Every RPC requires an allowlisted mTLS workload with one verified SPIFFE identity.
+// User operations additionally authenticate the corporate context token. Client/user IDs
+// are always taken from that context, never from a delegated request.
+service PaymentService {
+  rpc CreatePayment(CreatePaymentRequest) returns (Payment);
+  // Isolated payroll workload can only create a DOMESTIC UAH draft or read its own drafts.
+  // Signing and submission always remain with their separately authorized workflows.
+  rpc CreatePayrollDraft(CreatePayrollDraftRequest) returns (Payment);
+  rpc ReadPayrollDraft(ReadPayrollDraftRequest) returns (Payment);
+  rpc ReplacePayment(ReplacePaymentRequest) returns (Payment);
+  rpc ReadPayment(ReadPaymentRequest) returns (Payment);
+  rpc ListPayments(ListPaymentsRequest) returns (PaymentPage);
+  rpc ValidatePayment(ValidatePaymentRequest) returns (ValidationResult);
+  rpc MarkReady(PaymentMutationRequest) returns (Payment);
+  rpc SubmitPayment(PaymentMutationRequest) returns (Payment);
+  // Requeue an exhausted ambiguous dispatch with the same payment/bank idempotency key.
+  rpc RetryPayment(PaymentMutationRequest) returns (Payment);
+  rpc CancelPayment(PaymentMutationRequest) returns (Payment);
+  rpc ListHistory(ListHistoryRequest) returns (PaymentHistoryPage);
+  // This service does not create signatures. A separate trusted authorizer binds its
+  // verified authorization reference to this exact client, payment revision and hash.
+  rpc AuthorizePayment(AuthorizePaymentRequest) returns (Payment);
+  // Only a separately allowlisted bank connector may report bank processing outcomes.
+  rpc UpdateBankStatus(UpdateBankStatusRequest) returns (Payment);
+}
+
+enum PaymentType {
+  PAYMENT_TYPE_UNSPECIFIED = 0;
+  PAYMENT_TYPE_DOMESTIC = 1;
+  PAYMENT_TYPE_INSTANT = 2;
+  PAYMENT_TYPE_INTERNAL = 3;
+  PAYMENT_TYPE_DOMESTIC_FX = 4;
+  PAYMENT_TYPE_SWIFT = 5;
+}
+enum PaymentState {
+  PAYMENT_STATE_UNSPECIFIED = 0;
+  PAYMENT_STATE_DRAFT = 1;
+  PAYMENT_STATE_READY = 2;
+  PAYMENT_STATE_AUTHORIZED = 3;
+  PAYMENT_STATE_QUEUED = 4;
+  PAYMENT_STATE_SENDING = 5;
+  PAYMENT_STATE_IN_BANK = 6;
+  PAYMENT_STATE_EXECUTED = 7;
+  PAYMENT_STATE_REJECTED = 8;
+  PAYMENT_STATE_FAILED = 9;
+  PAYMENT_STATE_CANCELLED = 10;
+  // Submitted, held for a bank security review; it is then queued or rejected, and can still be cancelled.
+  PAYMENT_STATE_UNDER_REVIEW = 11;
+}
+
+message Party {
+  optional string account = 1;
+  optional string name = 2;
+  optional string tax_id = 3;
+  optional string bank_code = 4;
+  optional string bank_name = 5;
+  optional string country = 6;
+  optional string address = 7;
+  optional string type = 8;
+  optional string identification_scheme = 9;
+  PartyAddress structured_address = 10;
+}
+message PartyAddress {
+  optional string country = 1;
+  optional string region = 2;
+  optional string city = 3;
+  optional string street = 4;
+  optional string building = 5;
+  optional string room = 6;
+  optional string postal_code = 7;
+}
+message TaxInfo {
+  optional string code = 1;
+  optional string additional_info = 2;
+  optional int64 amount_minor = 3;
+  optional string notification = 4;
+  optional string tax_type = 5;
+  optional string account = 6;
+  optional string budget_code = 7;
+}
+message Correspondent {
+  optional string bic = 1;
+  optional string bank_name = 2;
+  optional string account = 3;
+  optional string country = 4;
+  optional string address = 5;
+  optional string clearing_system_code = 6;
+  optional string clearing_bank_id = 7;
+}
+message SwiftDetails {
+  optional string beneficiary_bic = 1;
+  optional string beneficiary_bank_address = 2;
+  optional string charge_bearer = 3;
+  optional string fee_account_id = 4;
+  optional string operation_code = 5;
+  repeated Correspondent correspondents = 6;
+}
+message VatInfo {
+  optional string treatment = 1;
+  optional int32 rate_percent = 2;
+  optional int64 amount_minor = 3;
+}
+message PurposeDetails {
+  optional string description = 1;
+  optional string primary_document_number = 2;
+  optional string primary_document_date = 3;
+  VatInfo vat = 4;
+}
+message ForeignTradeDetails {
+  optional string contract_number = 1;
+  optional string contract_date = 2;
+  optional string contract_currency = 3;
+  optional string invoice_number = 4;
+  optional string invoice_date = 5;
+}
+message SupportingDocument {
+  optional string type = 1;
+  optional string document_id = 2;
+  optional string sha256 = 3;
+}
+message RegulatoryDetails {
+  PurposeDetails purpose_details = 1;
+  ForeignTradeDetails foreign_trade = 2;
+  repeated SupportingDocument documents = 3;
+}
+// Draft fields retain presence. Dates, when present, use ISO-8601 YYYY-MM-DD.
+// Monetary amounts are integer currency minor units. Explicit zero differs from absent.
+message PaymentData {
+  PaymentType type = 1;
+  optional string source_account_id = 2;
+  optional string destination_account_id = 3;
+  optional string document_number = 4;
+  optional string document_date = 5;
+  optional string value_date = 6;
+  optional int64 amount_minor = 7;
+  optional string currency = 8;
+  optional string purpose = 9;
+  Party beneficiary = 10;
+  repeated TaxInfo taxes = 11;
+  Party actual_payer = 12;
+  Party actual_beneficiary = 13;
+  SwiftDetails swift = 14;
+  RegulatoryDetails regulatory = 15;
+}
+message Payment {
+  string id = 1;
+  string client_id = 2;
+  string created_by = 3;
+  PaymentData data = 4;
+  PaymentState state = 5;
+  int64 revision = 6;
+  string content_hash = 7;
+  optional string authorization_reference = 8;
+  optional string bank_payment_id = 9;
+  optional string failure_code = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+message CreatePaymentRequest {
+  string corporate_context_token = 1;
+  string idempotency_key = 2;
+  PaymentData data = 3;
+}
+message ReplacePaymentRequest {
+  string corporate_context_token = 1;
+  string idempotency_key = 2;
+  string payment_id = 3;
+  optional int64 expected_revision = 4;
+  PaymentData data = 5;
+}
+message ReadPaymentRequest { string corporate_context_token = 1; string payment_id = 2; }
+message ListPaymentsRequest {
+  string corporate_context_token = 1;
+  optional PaymentState state = 2;
+  int32 page = 3;
+  // Absent size defaults to 50. Explicit size must be 1..100.
+  optional int32 size = 4;
+}
+message PaymentPage { repeated Payment payments = 1; int32 page = 2; int32 size = 3; bool has_next = 4; }
+message ValidatePaymentRequest {
+  string corporate_context_token = 1;
+  string payment_id = 2;
+  optional int64 expected_revision = 3;
+}
+message PaymentMutationRequest {
+  string corporate_context_token = 1;
+  string idempotency_key = 2;
+  string payment_id = 3;
+  optional int64 expected_revision = 4;
+}
+message ValidationIssue { string field = 1; string code = 2; }
+message RegulatoryAssessment {
+  // Decimal UAH amount without precision loss. Absent when an exchange rate is unavailable.
+  optional string uah_equivalent = 1;
+  optional bool threshold_reached = 2;
+  optional bool currency_supervision_required = 3;
+  optional bool reference_data_stub = 4;
+}
+message ValidationResult {
+  bool valid = 1;
+  repeated ValidationIssue issues = 2;
+  optional int64 account_revision = 3;
+  optional int64 policy_revision = 4;
+  repeated ValidationIssue warnings = 5;
+  RegulatoryAssessment regulatory_assessment = 6;
+}
+message ListHistoryRequest {
+  string corporate_context_token = 1;
+  string payment_id = 2;
+  int32 page = 3;
+  optional int32 size = 4;
+}
+message PaymentHistory {
+  string id = 1;
+  optional PaymentState from_state = 2;
+  PaymentState to_state = 3;
+  int64 revision = 4;
+  string operation = 5;
+  string caller = 6;
+  optional string code = 7;
+  google.protobuf.Timestamp occurred_at = 8;
+}
+message PaymentHistoryPage { repeated PaymentHistory events = 1; int32 page = 2; int32 size = 3; }
+message AuthorizePaymentRequest {
+  string client_id = 1;
+  string payment_id = 2;
+  optional int64 expected_revision = 3;
+  string content_hash = 4;
+  string authorization_reference = 5;
+  string idempotency_key = 6;
+}
+message UpdateBankStatusRequest {
+  string client_id = 1;
+  string payment_id = 2;
+  string bank_payment_id = 3;
+  PaymentState state = 4;
+  string event_id = 5;
+}
+
+// Reference IDs bind the immutable payroll snapshot to a narrowly allowed payment purpose.
+enum PayrollPaymentKind {
+  PAYROLL_PAYMENT_KIND_UNSPECIFIED = 0;
+  PAYROLL_PAYMENT_KIND_PAYROLL_SALARY = 1;
+  PAYROLL_PAYMENT_KIND_PAYROLL_PIT = 2;
+  PAYROLL_PAYMENT_KIND_PAYROLL_MILITARY = 3;
+  PAYROLL_PAYMENT_KIND_PAYROLL_ESV = 4;
+}
+message CreatePayrollDraftRequest {
+  string client_id = 1;
+  string idempotency_key = 2;
+  string source_project_id = 3;
+  string source_run_id = 4;
+  string source_line_id = 5;
+  PayrollPaymentKind kind = 6;
+  PaymentData data = 7;
+}
+message ReadPayrollDraftRequest { string client_id = 1; string payment_id = 2; }

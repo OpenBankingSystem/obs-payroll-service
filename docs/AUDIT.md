@@ -1,0 +1,13 @@
+# Transactional audit
+
+This service embeds the local producer implementation in `ua.obs.payroll.audit` and uses the existing `ua.obs:obs-audit-api:0.1.0-SNAPSHOT` contract. There is no shared producer library.
+
+Successful mutations insert UTF-8 protobuf JSON in `payroll.audit_outbox` while the same PostgreSQL transaction and DataSource own the business changes. An outbox insert failure rolls back the mutation. Idempotency replay and conditional no-op updates append no successful mutation event. `AuditAttempt` captures failures only; successful events are explicit at real mutation callbacks. Failed transactions are recorded independently after rollback. Ambiguous commit failures do not assert a failed mutation. Request/RPC completion markers are set after actual commit, including an idempotent stored-result return. A later response-mapping error is logged as a technical response failure and does not invent a contradictory failed business mutation.
+
+Typed Auth identities retain user/profile/session/client. Customer tokens, keys, certificates, names, PAN, IBAN, payment descriptions, uploaded documents, request/response bodies and exception messages never enter audit. Workers use explicit named SYSTEM actors; verified mTLS peers use WORKLOAD SPIFFE identifiers. Pre-authentication denials use ANONYMOUS UUIDv7 attempt identities.
+
+Mapped mutable REST endpoints capture authentication, permission and MVC validation failures; ordinary reads and POST-based search/check endpoints are excluded. Mutating gRPC guards and request-conversion scopes cover denied peers and malformed commands. The original API response remains authoritative when recording a rejected attempt fails; only safe technical action/status is logged.
+
+The embedded relay publishes one `AuditEvent` per record to `obs.audit.events.v1`, partitioned by client ID or actor ID. It uses `acks=all` and producer idempotence; it marks PUBLISHED after broker acknowledgement. Expiring leases use ownership fencing and `FOR UPDATE SKIP LOCKED`. Earlier unpublished rows block later rows of the same partition key. Kafka outage preserves pending events and retries the same UUIDv7 and payload.
+
+`PAYROLL_AUDIT_RELAY_ENABLED=false` pauses publishing while audited database writes remain mandatory. Poll interval, batch size and publish timeout use `PAYROLL_AUDIT_POLL_INTERVAL_MS`, `PAYROLL_AUDIT_BATCH_SIZE` and `PAYROLL_AUDIT_PUBLISH_TIMEOUT_MS`. Brokers/TLS/SASL use standard `spring.kafka` settings. The API dependency is installed by `scripts/verify.sh`; Docker builds use the banking parent directory and the sibling audit API sources.

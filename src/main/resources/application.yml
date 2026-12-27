@@ -1,0 +1,99 @@
+spring:
+  kafka:
+    bootstrap-servers: ${AUDIT_KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    properties:
+      ssl.protocol: TLSv1.3
+      ssl.enabled.protocols: TLSv1.3
+  application:
+    name: obs-payroll-service
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${PAYROLL_DB_URL}
+    username: ${PAYROLL_DB_USERNAME}
+    password: ${PAYROLL_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 15
+      connection-timeout: 3000
+      connection-init-sql: SET search_path TO payroll
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: payroll
+  flyway:
+    schemas: payroll
+    default-schema: payroll
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+  ssl:
+    bundle:
+      pem:
+        payroll-server:
+          options:
+            enabled-protocols: TLSv1.3
+          keystore:
+            certificate: ${PAYROLL_TLS_CERTIFICATE}
+            private-key: ${PAYROLL_TLS_PRIVATE_KEY}
+          truststore:
+            certificate: ${PAYROLL_TLS_CA}
+server:
+  port: ${PAYROLL_HTTP_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: none
+  ssl:
+    enabled: true
+    bundle: payroll-server
+    client-auth: WANT
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-http-form-post-size: 11MB
+    max-swallow-size: 11MB
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+payroll:
+  dependencies:
+    auth: ${PAYROLL_AUTH_ADDRESS:}
+    access: ${PAYROLL_ACCESS_ADDRESS:}
+    certificate: ${PAYROLL_DEPENDENCY_TLS_CERTIFICATE:}
+    private-key: ${PAYROLL_DEPENDENCY_TLS_PRIVATE_KEY:}
+    ca: ${PAYROLL_DEPENDENCY_TLS_CA:}
+  workloads:
+    readers: ${PAYROLL_READERS:}
+    writers: ${PAYROLL_WRITERS:}
+    crm-clients: {}
+  payment:
+    address: ${PAYROLL_PAYMENT_ADDRESS:}
+    certificate: ${PAYROLL_PAYMENT_TLS_CERTIFICATE:}
+    private-key: ${PAYROLL_PAYMENT_TLS_PRIVATE_KEY:}
+    ca: ${PAYROLL_PAYMENT_TLS_CA:}
+    deadline-ms: 5000
+  worker:
+    enabled: ${PAYROLL_WORKER_ENABLED:true}
+    delay-ms: 1000
+
+obs:
+  audit:
+    schema: payroll
+    relay-enabled: ${PAYROLL_AUDIT_RELAY_ENABLED:true}
+    poll-interval-ms: ${PAYROLL_AUDIT_POLL_INTERVAL_MS:1000}
+    batch-size: ${PAYROLL_AUDIT_BATCH_SIZE:100}
+    publish-timeout-ms: ${PAYROLL_AUDIT_PUBLISH_TIMEOUT_MS:10000}

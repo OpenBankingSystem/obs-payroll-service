@@ -1,0 +1,24 @@
+syntax = "proto3";
+package obs.auth.v1;
+import "google/protobuf/timestamp.proto";
+
+// Consumer contract: preserve the Auth owner's wire package, methods and field numbers.
+option java_package = "ua.obs.payroll.infrastructure.access.authwire";
+option java_multiple_files = true;
+option java_outer_classname = "PayrollAuthContextProtocol";
+
+service AccessContextService {
+  rpc ResolveAccessContext(ResolveAccessContextRequest) returns (ResolveAccessContextResponse);
+}
+message ResolveAccessContextRequest {
+  string access_token = 1;
+  string expected_audience = 2;
+}
+message ResolveAccessContextResponse {
+  string user_id = 1;
+  string session_id = 2;
+  string profile_id = 3;
+  string legal_entity_id = 4;
+  google.protobuf.Timestamp evaluated_at = 5;
+  string assurance_policy = 6;
+}

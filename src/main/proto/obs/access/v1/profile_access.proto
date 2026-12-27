@@ -1,0 +1,39 @@
+syntax = "proto3";
+package obs.access.v1;
+import "google/protobuf/timestamp.proto";
+
+// Consumer contract: preserve the Access owner's wire package, methods and field numbers.
+option java_package = "ua.obs.payroll.infrastructure.access.accesswire";
+option java_multiple_files = true;
+option java_outer_classname = "PayrollProfileAccessProtocol";
+
+service CorporateProfileAccessService {
+  rpc ResolveProfileAccess(ResolveProfileAccessRequest) returns (ResolveProfileAccessResponse);
+  rpc CheckProfilePermission(CheckProfilePermissionRequest) returns (CheckProfilePermissionResponse);
+}
+message ResolveProfileAccessRequest {
+  string user_id = 1;
+  string profile_id = 2;
+}
+message ResolveProfileAccessResponse {
+  bool allowed = 1;
+  string user_id = 2;
+  string profile_id = 3;
+  string legal_entity_id = 4;
+  google.protobuf.Timestamp evaluated_at = 5;
+  string policy_revision = 6;
+}
+message CheckProfilePermissionRequest {
+  string user_id = 1;
+  string profile_id = 2;
+  string legal_entity_id = 3;
+  string feature_code = 4;
+  string action = 5;
+  string resource_type = 6;
+  string resource_id = 7;
+}
+message CheckProfilePermissionResponse {
+  bool allowed = 1;
+  google.protobuf.Timestamp evaluated_at = 2;
+  string policy_revision = 3;
+}

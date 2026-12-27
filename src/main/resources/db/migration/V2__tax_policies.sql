@@ -1,0 +1,5 @@
+CREATE TABLE payroll_tax_policy (id uuid PRIMARY KEY, effective_from date NOT NULL, effective_to date NOT NULL,
+ version varchar(64) NOT NULL UNIQUE, data text NOT NULL, CHECK (effective_from<=effective_to));
+ALTER TABLE payroll_tax_policy ADD CONSTRAINT payroll_tax_policy_no_overlap EXCLUDE USING gist (daterange(effective_from,effective_to,'[]') WITH &&);
+INSERT INTO payroll_tax_policy VALUES ('019b76da-a800-7000-8000-000000000001','2026-01-01','2026-12-31','UA-PAYROLL-2026-1',
+'{"id":"019b76da-a800-7000-8000-000000000001","version":"UA-PAYROLL-2026-1","effectiveFrom":"2026-01-01","effectiveTo":"2026-12-31","incomeTaxRate":0.18,"militaryLevyRate":0.05,"employerContributionRate":0.22,"disabilityContributionRate":0.0841,"minimumWageMinor":864700,"maximumContributionBaseMinor":17294000,"standardBenefitMinor":166400,"standardBenefitIncomeThresholdMinor":466000,"source":"https://tax.gov.ua/media-tsentr/novini/1027455.html; https://zak.tax.gov.ua/media-ark/news-ark/print-1006220.html; https://zir.tax.gov.ua/main/bz/view/?id=43964&src=ques; https://dp.tax.gov.ua/media-ark/news-ark/1044957.html"}');
