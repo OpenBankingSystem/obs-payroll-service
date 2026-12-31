@@ -55,6 +55,8 @@ enum PaymentState {
   PAYMENT_STATE_CANCELLED = 10;
   // Submitted, held for a bank security review; it is then queued or rejected, and can still be cancelled.
   PAYMENT_STATE_UNDER_REVIEW = 11;
+  // The bank may have taken the payment and its answer was lost. Lookups continue; never pay it again.
+  PAYMENT_STATE_OUTCOME_UNKNOWN = 12;
 }
 
 message Party {
@@ -244,6 +246,8 @@ message UpdateBankStatusRequest {
   string bank_payment_id = 3;
   PaymentState state = 4;
   string event_id = 5;
+  // From SubmitPaymentBankRequest. Lets the event be accepted when the reply to the submission was lost.
+  optional string content_hash = 6;
 }
 
 // Reference IDs bind the immutable payroll snapshot to a narrowly allowed payment purpose.

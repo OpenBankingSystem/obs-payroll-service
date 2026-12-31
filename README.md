@@ -1,6 +1,6 @@
 # obs-payroll-service
 
-Окремий зарплатний backend: Java 25, Spring Boot 4.0.8, Spring Data JPA, PostgreSQL 18, Flyway. Предметна логіка відокремлена від HTTP, БД і платіжного gRPC. Рукописний Java-код використовує явні типи.
+Окремий зарплатний backend: Java 25, Spring Boot 4.0.11, Spring Data JPA, PostgreSQL 18, Flyway. Предметна логіка відокремлена від HTTP, БД і платіжного gRPC. Рукописний Java-код використовує явні типи.
 
 Сервіс зберігає зарплатні проєкти, працівників, фіксовані/погодинні ставки, щоденний табель, місячні звіти, премії, нарахування, аванси, податки та документи. Підтверджена відомість автоматично створює завдання на чернетки зарплатних і податкових платежів у Payment service. Банк отримує платіж через його чинний процес перевірки, підписання та відправлення.
 
@@ -136,7 +136,7 @@ Worker з lease та обмеженим backoff створює чернетки 
 
 ```bash
 docker compose up -d postgres
-java -jar target/obs-payroll-service-0.1.0-SNAPSHOT.jar
+SPRING_PROFILES_ACTIVE=dev java -jar target/obs-payroll-service-0.1.0-SNAPSHOT.jar
 ```
 
 Auth/Access та Payment адреси й mTLS матеріали налаштовуються окремо. У прикладі всі gRPC адреси треба узгодити з власним розгортанням. Незадана залежність відмовляє в доступі/операції; часткова TLS-конфігурація відхиляється під час старту. Сертифікат payroll потрібно включити до Auth `AUTH_SESSION_READERS`, Access `ACCESS_RESOURCE_CALLERS` і Payment `PAYMENT_PAYROLL_CREATORS`; сертифікат Payment — до Account `ACCOUNT_READERS`. Gateway upstream `GATEWAY_PAYROLL_URI` має довіряти CA payroll.
